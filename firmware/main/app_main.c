@@ -58,6 +58,7 @@ typedef enum {
     EV_BUTTON_SHORT,
     EV_BUTTON_LONG,
     EV_BUTTON_HOLD,
+    EV_BUTTON_HELD,      /* still down at BUTTON_LONG_MIN_MS (the press goes on): confirms an open reset window */
     EV_SESSION_END,
     EV_LOW_BATTERY,
     EV_WEAK_BATTERY,
@@ -88,6 +89,7 @@ static bool s_session_live;     /* the running session keeps the panel playing (
 static overlay_t s_overlay;     /* on screen now */
 static esp_timer_handle_t s_overlay_timer;   /* the next edge of the asking or reset window */
 static press_seq_t s_reset_seq; /* the password reset gesture; controller task only */
+static bool s_reset_press_used; /* the press that confirmed the reset may still report its release: ignore that */
 
 static void post(app_event_t ev)
 {
@@ -97,6 +99,12 @@ static void post(app_event_t ev)
 static void on_button(button_event_t ev)
 {
     post(ev == BUTTON_EVT_SHORT ? EV_BUTTON_SHORT : ev == BUTTON_EVT_LONG ? EV_BUTTON_LONG : EV_BUTTON_HOLD);
+}
+
+/* Button task: the press reached the long-press time and is still down. */
+static void on_button_held(void)
+{
+    post(EV_BUTTON_HELD);
 }
 
 static void on_power(power_event_t ev)
@@ -534,6 +542,7 @@ static void controller_loop(void)
         }
         switch (ev) {
         case EV_BUTTON_SHORT:
+            s_reset_press_used = false;
             /* While the clip asks for an update permission, a short press gives it and does nothing else. */
             if (ota_permission_press()) {
                 press_seq_other(&s_reset_seq, uptime_ms());   /* and it closes a reset window, like any other press */
@@ -555,9 +564,26 @@ static void controller_loop(void)
                 }
             }
             break;
+        case EV_BUTTON_HELD:
+            /* Inside the reset window, holding is the confirmation ("hold to confirm"), given while the finger is
+             * still on the button: the reset happens now, at the long-press time, and the rest of this press
+             * reports nothing. Before (2026-11-30, from a clip in use) the reset waited for the release, and a
+             * hold of 6 s or more, an easy overshoot when the screen says "hold", powered the clip off instead. */
+            s_reset_press_used = false;
+            if (press_seq_held(&s_reset_seq, uptime_ms(), BUTTON_LONG_MIN_MS) == PRESS_SEQ_CONFIRM) {
+                button_swallow_press();        /* no LONG at the release, no HOLD at 6 s */
+                s_reset_press_used = true;     /* let go before the swallow took: its LONG is still on the way */
+                wifi_password_reset();
+            }
+            break;
         case EV_BUTTON_LONG:
-            /* Inside the reset window a long press confirms the reset and does not toggle the hotspot. */
-            if (press_seq_long(&s_reset_seq, uptime_ms()) == PRESS_SEQ_CONFIRM) {
+            if (s_reset_press_used) {          /* the release of the press that confirmed the reset */
+                s_reset_press_used = false;
+                break;
+            }
+            /* Inside the reset window a long press confirms the reset and does not toggle the hotspot (reached
+             * only when the HELD event of this press was lost: a full queue). */
+            if (press_seq_held(&s_reset_seq, uptime_ms(), BUTTON_LONG_MIN_MS) == PRESS_SEQ_CONFIRM) {
                 wifi_password_reset();
                 break;
             }
@@ -615,6 +641,16 @@ static void controller_loop(void)
         case EV_OVERLAY:
             break;   /* overlay_sync below */
         case EV_BUTTON_HOLD:
+            /* Never "bye" for the press that confirms the reset (both branches only when its HELD event was late
+             * or lost; normally that press is swallowed and no HOLD arrives). */
+            if (s_reset_press_used) {
+                s_reset_press_used = false;
+                break;
+            }
+            if (press_seq_held(&s_reset_seq, uptime_ms(), BUTTON_HOLD_MS) == PRESS_SEQ_CONFIRM) {
+                wifi_password_reset();
+                break;
+            }
             power_off("bye", NULL, BYE_MS);
             break;
         case EV_LOW_BATTERY:
@@ -740,6 +776,7 @@ void app_main(void)
     const esp_err_t display_err = display_init();
     boot_step("display", display_err);          /* headless on failure: framebuffer still valid */
     boot_step("button", button_init(on_button));
+    button_set_hold(BUTTON_HOLD_MS, on_button_held);
     boot_step("power", power_init(on_power));
     /* Light sleep only while the panel is off (README "Light sleep on battery", 2026-10-17): the hold follows the
      * panel from here on; the panel is already on after display_init(). */

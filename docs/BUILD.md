@@ -334,8 +334,8 @@ type anything. Expect iOS to ask once more to join `PixelClip-XXXX` at the next 
 saved network is installed again with the new password.
 
 - To see or copy the password (for a second phone): Settings ▸ Advanced in the app.
-- If it is ever lost: press BOOT five times quickly, then hold it while the clip shows "Reset WiFi password?".
-  The clip goes back to the default password and keeps its content.
+- If it is ever lost: press BOOT five times quickly, then hold it while the clip shows "Reset WiFi password?"
+  until it says "WiFi password reset" (about two seconds). The clip goes back to the default password and keeps its content.
 
 **How far this has been tried on a real clip and phone:** sends over WiFi kept working on the first clip
 across many sessions, but what the phone showed at the first setup was not written down, and the reset gesture

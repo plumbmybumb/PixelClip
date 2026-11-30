@@ -85,7 +85,7 @@ Partition table (`partitions.csv`, 16 MB W25Q128): nvs 24 K, otadata, phy_init, 
 | long press (1.5–6 s, acts on release) | enter / leave upload mode (also while reading). Leaving also suspends `wifi_always_on` until the next boot. |
 | hold ≥ 6 s | "bye" for 1 s, display off, deep sleep; press BOOT to wake (= reboot) |
 | short press while the clip shows "Update?" | allows a firmware update for 120 s ("Update allowed"); that press does nothing else. The prompt appears for 60 s when a client asks (`POST /ota/ask`, or a refused `POST /ota`), also in a panel-off session (the panel wakes for it). See "Firmware update permission". |
-| five short presses within 3 s, then a long press within 10 s | puts the hotspot passphrase back to the factory default `pixelclip-2026` (for a lost phone; before, only erasing the flash over USB did that). The fifth press shows "Reset WiFi password?" / "hold to confirm"; the long press shows "WiFi password reset", saves it and ends a running session (an always-on hotspot restarts with the default), without toggling upload mode. Any other press, or 10 s, cancels (that press does nothing else); the five presses do their usual thing. Content, playlist and other settings stay. |
+| five short presses within 3 s, then hold (a press begun within 10 s) | puts the hotspot passphrase back to the factory default `pixelclip-2026` (for a lost phone; before, only erasing the flash over USB did that). The fifth press shows "Reset WiFi password?" / "hold to confirm"; once the button has been down 1.5 s the clip shows "WiFi password reset", with the finger still on it, saves it and ends a running session (an always-on hotspot restarts with the default), without toggling upload mode. The rest of that press does nothing, however long it is held: it never powers the clip off (until 2026-11-30 the reset waited for the release, and holding 6 s or more said "bye" instead). A short press, or 10 s with the button up, cancels (that press does nothing else); the five presses do their usual thing. Content, playlist and other settings stay. |
 
 Upload mode (long press, or the BLE doorbell): the "WiFi: PixelClip-XXXX" splash for **2 s** while the SoftAP
 comes up (WPA2, passphrase from config, default `pixelclip-2026`, channel 6, 1 station, TX capped at 10 dBm on USB / 8 on battery,
@@ -1553,9 +1553,11 @@ is now needed before one is taken, but what it installs is whatever the sender s
   (no next item, reader pause or oracle turn). Over the BLE fast lane `GET /ota` works and `POST /ota/ask` is
   WiFi only, so someone in Bluetooth range cannot put the prompt on the screen. Bench and stress builds send no
   `/ota` (`bench.c`, `sdkconfig.stress`, `sdkconfig.bench`, `sleep_soak.sh`), so they need no bypass and have none.
-- **Hotspot password reset on the clip** (audit WIFI-5): five short presses within 3 s, then a long press within
-  10 s (see "Using the clip"). The detector is `components/button/press_seq.c` (pure C, host-tested in
-  `test_host/test_press_seq.c`); the reset is `appcfg_reset_ap_password()`, which overwrites the passphrase in
+- **Hotspot password reset on the clip** (audit WIFI-5): five short presses within 3 s, then a hold begun within
+  10 s (see "Using the clip"). The reset happens at 1.5 s of that hold, while the button is down (the button
+  component's held callback, `EV_BUTTON_HELD`), and the press is then swallowed, so its release toggles nothing
+  and a hold past 6 s does not power the clip off. The detector is `components/button/press_seq.c` (pure C,
+  host-tested in `test_host/test_press_seq.c`; `press_seq_held()` asks whether the press began inside the window); the reset is `appcfg_reset_ap_password()`, which overwrites the passphrase in
   place and rewrites `config.json` with everything else unchanged. Someone holding the clip could always erase it
   over USB; this gives the same physical-access recovery without losing the content.
 - **`ap_password_set`** in the `GET /config` / `PUT /config` answers: whether the passphrase still is the factory

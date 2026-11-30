@@ -199,7 +199,7 @@ stranger seeing or replacing.
     ```
 
   - *If the password is lost:* press the clip's button five times quickly, then hold it while the clip shows
-    "Reset WiFi password?". The password goes back to the default and everything stored stays. The app then
+    "Reset WiFi password?" until it says "WiFi password reset" (about two seconds). The password goes back to the default and everything stored stays. The app then
     offers to set the clip up again. Anyone holding the clip can do this too.
 - **A firmware update needs a press of the clip's button.** Updates are checked by hash only, not signed, so
   the clip refuses one unless its button is pressed while it shows "Update?". Someone who has joined the hotspot

@@ -56,11 +56,12 @@ Encoder guidance (phone side): emit a repeat run for ≥ 3 identical pixels, lit
 - Long-press BOOT (≥ 1.5 s) toggles **upload mode**. On entry the clip shows a splash "WiFi: `<ssid>`" for 3 s, then blanks the display and starts a SoftAP.
 - SSID `PixelClip-XXXX` (ASCII, no accent, so hotspot joining is reliable; XXXX = last 2 MAC bytes, hex upper). WPA2-PSK, default passphrase `pixelclip-2026` (changeable with the `ap_password` config key: write-only, and only over WiFi, see §4 "Config JSON"; `ap_password_set` tells whether it was changed). Channel 6, max 1 station, TX power capped (≈ 8–11 dBm) to protect the battery.
 - **Passphrase reset on the clip** (for someone who lost the phone that knew the passphrase): five short presses of BOOT
-  within 3 s open a 10 s window ("Reset WiFi password?" / "hold to confirm"); a long press (1.5–6 s) inside it puts the
-  passphrase back to `pixelclip-2026`, saves it, shows "WiFi password reset" and ends a running session (an always-on
-  hotspot comes back at once, with the default). Inside the window that long press does not open or close the
-  hotspot. The window closes after 10 s or on any other press (that press does nothing else; a 6 s hold still powers
-  off). The five presses keep their usual meaning (next item, ...). Only the passphrase changes: content, playlist and
+  within 3 s open a 10 s window ("Reset WiFi password?" / "hold to confirm"); a press begun inside it and held for
+  1.5 s puts the passphrase back to `pixelclip-2026` at that moment (the button still down), saves it, shows "WiFi
+  password reset" and ends a running session (an always-on hotspot comes back at once, with the default). The rest
+  of that press does nothing: it does not open or close the hotspot, and holding it 6 s or longer does not power
+  the clip off. The window closes after 10 s with the button up, or on a short press (that press does nothing
+  else). The five presses keep their usual meaning (next item, ...). Only the passphrase changes: content, playlist and
   the other settings stay. A client that set its own passphrase sees `ap_password_set:false` on its next connection.
 - IP `192.168.4.1`, DHCP for the phone, mDNS `pixelclip.local`.
 - The AP shuts down and the display returns after `upload_timeout_s` (default 120) with no HTTP request, or immediately on `POST /session/end`, or on another long-press.

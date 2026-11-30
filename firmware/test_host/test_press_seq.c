@@ -94,6 +94,52 @@ int main(void)
     for (int i = 1; i < PRESS_SEQ_COUNT - 1; i++) CHECK(press_seq_short(&s, O + PRESS_SEQ_WINDOW_MS + (uint64_t)i * 100) == PRESS_SEQ_NONE);
     CHECK(press_seq_short(&s, O + PRESS_SEQ_WINDOW_MS + 400) == PRESS_SEQ_OPEN);
 
+    /* press_seq_held: a press still down at the long-press time (1500 ms) confirms an open window, once. */
+    press_seq_init(&s);
+    CHECK(press_seq_held(&s, T, 1500) == PRESS_SEQ_NONE);              /* nothing open */
+    five(&s, T, 200);
+    CHECK(press_seq_held(&s, O + 2000, 1500) == PRESS_SEQ_CONFIRM);
+    CHECK(!press_seq_is_open(&s, O + 2000));
+    CHECK(press_seq_held(&s, O + 2001, 1500) == PRESS_SEQ_NONE);       /* used up */
+    CHECK(press_seq_long(&s, O + 2002) == PRESS_SEQ_NONE);
+
+    /* A press that began inside the window confirms however long it is held: seen at 6 s (the hold), and
+     * seen after the window ran out while the button was down (also when the expiry was noticed first). */
+    press_seq_init(&s);
+    five(&s, T, 200);
+    CHECK(press_seq_held(&s, O + 3000 + 6000, 6000) == PRESS_SEQ_CONFIRM);
+    press_seq_init(&s);
+    five(&s, T, 200);
+    CHECK(!press_seq_is_open(&s, O + PRESS_SEQ_WINDOW_MS));            /* the window ran out at 10 s ... */
+    CHECK(press_seq_held(&s, O + PRESS_SEQ_WINDOW_MS + 500, 1500) == PRESS_SEQ_CONFIRM);   /* ... 1 s into the press */
+    /* The last moment: a press that began 1 ms before the end confirms, one that began at the end does not. */
+    press_seq_init(&s);
+    five(&s, T, 200);
+    CHECK(press_seq_held(&s, O + PRESS_SEQ_WINDOW_MS - 1 + 1500, 1500) == PRESS_SEQ_CONFIRM);
+    press_seq_init(&s);
+    five(&s, T, 200);
+    CHECK(press_seq_held(&s, O + PRESS_SEQ_WINDOW_MS + 1500, 1500) == PRESS_SEQ_NONE);
+    CHECK(press_seq_held(&s, O + PRESS_SEQ_WINDOW_MS + 1500, 1500) == PRESS_SEQ_NONE);
+
+    /* A cancelled window is gone for a held press too, and a run-out window does not confirm a later press
+     * even with short presses in between. */
+    press_seq_init(&s);
+    five(&s, T, 200);
+    CHECK(press_seq_short(&s, O + 2000) == PRESS_SEQ_CANCEL);
+    CHECK(press_seq_held(&s, O + 4000, 1500) == PRESS_SEQ_NONE);
+    press_seq_init(&s);
+    five(&s, T, 200);
+    CHECK(press_seq_short(&s, O + PRESS_SEQ_WINDOW_MS + 100) == PRESS_SEQ_NONE);
+    CHECK(press_seq_held(&s, O + PRESS_SEQ_WINDOW_MS + 2000, 1500) == PRESS_SEQ_NONE);
+    /* A held press outside any window starts the count again, like a long press. */
+    press_seq_init(&s);
+    for (int i = 0; i < 4; i++) press_seq_short(&s, T + (uint64_t)i * 100);
+    CHECK(press_seq_held(&s, T + 2000, 1500) == PRESS_SEQ_NONE);
+    CHECK(press_seq_short(&s, T + 2100) == PRESS_SEQ_NONE);
+    /* held_ms larger than the clock (start of time): no underflow, no confirm without a window. */
+    press_seq_init(&s);
+    CHECK(press_seq_held(&s, 100, 6000) == PRESS_SEQ_NONE);
+
     printf("%d checks, %d failed\n", s_checks, s_fail);
     return s_fail ? 1 : 0;
 }
